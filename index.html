@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sketch of Hyrule — Dibuja y suena</title>
+  <style>
+    :root{
+      --bg:#0e1a12; /* Verde bosque Hyrule */
+      --panel:#16261a; /* Verde oscuro */
+      --accent:#d4af37; /* Dorado Trifuerza */
+      --ink:#e5f4e9; /* Tinta clara */
+      --muted:#8ab89a; /* Texto secundario */
+      --danger:#b33a3a;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:radial-gradient(1200px 800px at 70% -20%, rgba(212,175,55,.25), transparent 60%), var(--bg);
+      color:var(--ink); font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      display:grid; grid-template-rows:auto 1fr auto; gap:12px;
+    }
+    header, footer{padding:12px 16px; background:linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.05)); border-bottom:1px solid #00000044}
+    header{display:flex; align-items:center; gap:12px}
+    .tri{width:28px; aspect-ratio:1; display:grid; place-items:center}
+    .tri svg{display:block; width:100%; height:100%}
+    h1{font-size:18px; margin:0; letter-spacing:.4px}
+    main{display:grid; grid-template-columns: 280px 1fr; gap:12px; padding:0 12px 12px}
+    .panel{background:var(--panel); border:1px solid #00000066; border-radius:14px; padding:14px; box-shadow:0 8px 24px rgba(0,0,0,.25) inset}
+    .controls{display:grid; gap:12px}
+    .row{display:flex; align-items:center; gap:8px}
+    label{font-size:14px; color:var(--muted)}
+    input[type="color"], input[type="range"], button, select{accent-color:var(--accent)}
+    input[type="range"]{width:100%}
+    .btn{background:linear-gradient(180deg, #f1d56a, #b79226); color:#1a1500; border:0; padding:10px 12px; border-radius:10px; font-weight:700; cursor:pointer; box-shadow:0 1px 0 #0006 inset, 0 6px 16px rgba(0,0,0,.3)}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:linear-gradient(180deg, #2a3f30, #1a2c21); color:#d7f3de}
+    .btn.danger{background:linear-gradient(180deg, #d86c6c, #8f2e2e); color:#fff}
+    .canvas-wrap{position:relative; overflow:hidden}
+    canvas{background: conic-gradient(from 180deg at 20% 5%, rgba(212,175,55,.07), transparent 40%) , linear-gradient(#0f1f16, #0f1b14); display:block; width:100%; height:100%; border-radius:14px; border:1px solid #00000066}
+    /* Marca de agua Trifuerza */
+    .watermark{position:absolute; inset:0; pointer-events:none; display:grid; place-items:center; opacity:.12; filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+    .tips{font-size:12px; color:var(--muted)}
+    footer{display:flex; justify-content:space-between; align-items:center}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background:#00000055; padding:2px 6px; border-radius:8px; border:1px solid #ffffff11}
+    @media (max-width: 900px){
+      main{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="tri" aria-hidden="true">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Trifuerza" focusable="false">
+        <g fill="var(--accent)">
+          <path d="M50 10 L65 38 H35 Z"/>
+          <path d="M20 62 L35 34 H5 Z"/>
+          <path d="M80 62 L95 34 H65 Z"/>
+        </g>
+      </svg>
+    </div>
+    <h1>Sketch of Hyrule — Dibuja y suena</h1>
+  </header>
+
+  <main>
+    <section class="panel controls" aria-label="Controles de pincel y audio">
+      <div class="row">
+        <label for="color">Color</label>
+        <input id="color" type="color" value="#e5f4e9" />
+      </div>
+      <div class="row">
+        <label for="size">Grosor</label>
+        <input id="size" type="range" min="1" max="40" value="6" />
+        <span id="sizeOut" aria-live="polite">6 px</span>
+      </div>
+      <div class="row">
+        <label for="mode">Modo</label>
+        <select id="mode">
+          <option value="draw" selected>Dibujar</option>
+          <option value="erase">Borrar</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="sound">Sonido</label>
+        <input id="sound" type="checkbox" checked />
+        <span class="tips">Activa/desactiva los tintineos al trazar.</span>
+      </div>
+      <div class="row">
+        <label for="scale">Escala</label>
+        <select id="scale">
+          <option value="hyrule" selected>Hyrule (pentatónica)</option>
+          <option value="minor">Menor natural</option>
+          <option value="major">Mayor brillante</option>
+        </select>
+      </div>
+      <div class="row" style="gap:12px; flex-wrap:wrap">
+        <button id="clear" class="btn danger" title="Borrar lienzo"><span aria-hidden="true">🗑️</span> Limpiar</button>
+        <button id="download" class="btn secondary" title="Guardar PNG"><span aria-hidden="true">⬇️</span> Descargar</button>
+      </div>
+      <p class="tips">Consejo: en el primer toque/clic se habilita el audio. Funciona con ratón, touch o stylus (Pointer Events).</p>
+      <p class="tips">Atajos: <span class="kbd">E</span> borrar, <span class="kbd">B</span> dibujar, <span class="kbd">C</span> limpiar, <span class="kbd">S</span> sonido.</p>
+    </section>
+
+    <section class="panel canvas-wrap" aria-label="Lienzo">
+      <canvas id="pad" width="1600" height="900" aria-label="Área de dibujo" role="img"></canvas>
+      <div class="watermark" aria-hidden="true">
+        <svg width="420" height="360" viewBox="0 0 210 180">
+          <g fill="var(--accent)">
+            <path d="M105 0 L140 60 H70 Z"/>
+            <path d="M35 120 L70 60 H0 Z"/>
+            <path d="M175 120 L210 60 H140 Z"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <footer class="tips">
+    <span>Temática inspirada en Zelda (colores y símbolos). Los sonidos son generados de forma procedural, no contienen melodías con copyright.</span>
+    <span>Hecho con ♥ y WebAudio API</span>
+  </footer>
+
+  <script>
+  (() => {
+    // Utilidades de DOM
+    const $ = (s, d=document) => d.querySelector(s);
+    const pad = $('#pad');
+    const ctx = pad.getContext('2d', { alpha: true, desynchronized: true });
+
+    // Estado de dibujo
+    const state = {
+      drawing:false,
+      lastX:0, lastY:0,
+      color: $('#color').value,
+      size: parseInt($('#size').value, 10),
+      mode: $('#mode').value,
+      soundEnabled: $('#sound').checked,
+      scale: $('#scale').value,
+      startedAudio:false,
+    };
+
+    // Ajuste lienzo a contenedor sin perder resolución (HiDPI)
+    function resizeCanvas(){
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const rect = pad.parentElement.getBoundingClientRect();
+      pad.width = Math.floor(rect.width * dpr);
+      pad.height = Math.floor((rect.width * 9/16) * dpr); // 16:9 adaptable
+      pad.style.height = Math.floor(pad.height / dpr) + 'px';
+      pad.style.width = Math.floor(pad.width / dpr) + 'px';
+      ctx.scale(dpr, dpr);
+      drawBackground();
+    }
+
+    // Fondo sutil con malla
+    function drawBackground(){
+      const w = pad.width / (window.devicePixelRatio||1);
+      const h = pad.height / (window.devicePixelRatio||1);
+      ctx.save();
+      ctx.clearRect(0,0,w,h);
+      ctx.globalAlpha = 0.08;
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 1;
+      for (let x=0; x<w; x+=32){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      for (let y=0; y<h; y+=32){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    // AUDIO — motor simple de tintineos
+    let AudioCtx = window.AudioContext || window.webkitAudioContext;
+    /** @type {AudioContext|null} */
+    let ac = null;
+
+    function ensureAudio(){
+      if (!ac && AudioCtx){
+        ac = new AudioCtx();
+      }
+      if (ac && ac.state === 'suspended') ac.resume().catch(()=>{});
+      return !!ac;
+    }
+
+    // Escalas (frecuencias base en Hz)
+    const scales = {
+      hyrule: [ 329.63, 392.00, 493.88, 587.33, 659.25 ], // pentatónica tipo E menor
+      minor: [ 261.63, 293.66, 329.63, 349.23, 392.00, 415.30, 466.16 ],
+      major: [ 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88 ]
+    };
+
+    function playChime(velocity=1){
+      if (!state.soundEnabled) return;
+      if (!ensureAudio()) return;
+      const now = ac.currentTime;
+
+      // Selección de nota por velocidad
+      const notes = scales[state.scale] || scales.hyrule;
+      const idx = Math.min(notes.length-1, Math.floor(Math.min(velocity, 120) / (120/notes.length)));
+      const base = notes[idx];
+      const detune = (Math.random()*6-3); // +/- 3 cents
+
+      // Campanilla: oscilador + sobretono + envolventes
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      const lp = ac.createBiquadFilter();
+
+      osc.type = 'triangle';
+      osc.frequency.value = base;
+      osc.detune.value = detune;
+
+      const overt = ac.createOscillator();
+      const ogain = ac.createGain();
+      overt.type = 'sine';
+      overt.frequency.value = base * 2;
+
+      // Envolvente rápida
+      const v = Math.max(0.08, Math.min(0.8, velocity/150));
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.35*v, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.6);
+
+      ogain.gain.setValueAtTime(0, now);
+      ogain.gain.linearRampToValueAtTime(0.25*v, now + 0.02);
+      ogain.gain.exponentialRampToValueAtTime(0.0005, now + 0.5);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2400 + velocity*6, now);
+      lp.Q.value = 6;
+
+      // Cadena
+      osc.connect(gain);
+      overt.connect(ogain);
+      gain.connect(lp);
+      ogain.connect(lp);
+      lp.connect(ac.destination);
+
+      osc.start(now);
+      overt.start(now);
+      osc.stop(now + 0.7);
+      overt.stop(now + 0.6);
+    }
+
+    // DIBUJO
+    function setStroke(){
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = state.mode === 'erase' ? '#0f1b14' : state.color;
+      ctx.globalCompositeOperation = state.mode === 'erase' ? 'destination-out' : 'source-over';
+      ctx.lineWidth = state.size;
+      ctx.shadowColor = state.mode === 'erase' ? '#0000' : 'rgba(212,175,55,.35)';
+      ctx.shadowBlur = state.mode === 'erase' ? 0 : Math.min(18, state.size*0.9);
+    }
+
+    function pointerPos(e){
+      const rect = pad.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left),
+        y: (e.clientY - rect.top)
+      };
+    }
+
+    let lastTime = 0;
+
+    function onPointerDown(e){
+      if (!state.startedAudio){ state.startedAudio = ensureAudio(); }
+      state.drawing = true;
+      const {x,y} = pointerPos(e);
+      state.lastX = x; state.lastY = y; lastTime = performance.now();
+      setStroke();
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      e.preventDefault();
+    }
+
+    function onPointerMove(e){
+      if (!state.drawing) return;
+      const {x,y} = pointerPos(e);
+      const now = performance.now();
+      const dx = x - state.lastX; const dy = y - state.lastY;
+      const dist = Math.hypot(dx, dy);
+      const dt = Math.max(1, now - lastTime);
+      const velocity = (dist / dt) * 100; // px/s aproximado
+
+      ctx.lineTo(x,y);
+      ctx.stroke();
+
+      // Sonido cada cierto tramo para no saturar
+      if (dist > Math.max(6, state.size*0.6)) playChime(velocity);
+
+      state.lastX = x; state.lastY = y; lastTime = now;
+      e.preventDefault();
+    }
+
+    function onPointerUp(){ state.drawing = false; }
+
+    // Controles
+    $('#color').addEventListener('input', e=> state.color = e.target.value);
+    $('#size').addEventListener('input', e=>{ state.size = parseInt(e.target.value,10); $('#sizeOut').textContent = state.size + ' px'; });
+    $('#mode').addEventListener('change', e=> state.mode = e.target.value);
+    $('#sound').addEventListener('change', e=> state.soundEnabled = e.target.checked);
+    $('#scale').addEventListener('change', e=> state.scale = e.target.value);
+
+    $('#clear').addEventListener('click', ()=>{ drawBackground(); });
+    $('#download').addEventListener('click', ()=>{
+      const link = document.createElement('a');
+      link.download = 'sketch-of-hyrule.png';
+      // Crear una imagen compuesta con fondo para evitar transparencia si hubo borrados
+      const off = document.createElement('canvas');
+      const dpr = window.devicePixelRatio || 1;
+      off.width = pad.width; off.height = pad.height;
+      const octx = off.getContext('2d');
+      octx.fillStyle = '#0f1b14';
+      octx.fillRect(0,0,off.width, off.height);
+      octx.drawImage(pad, 0,0);
+      link.href = off.toDataURL('image/png');
+      link.click();
+    });
+
+    // Atajos
+    window.addEventListener('keydown', (e)=>{
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k==='e'){ $('#mode').value = 'erase'; state.mode='erase'; }
+      if (k==='b'){ $('#mode').value = 'draw'; state.mode='draw'; }
+      if (k==='c'){ drawBackground(); }
+      if (k==='s'){ const chk=$('#sound'); chk.checked=!chk.checked; state.soundEnabled=chk.checked; }
+    });
+
+    // Eventos de puntero
+    pad.addEventListener('pointerdown', onPointerDown);
+    pad.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    // Inicializar
+    resizeCanvas();
+    window.addEventListener('resize', ()=>{
+      // Reescalar sin perder dibujo: copiar a offscreen antes de redimensionar
+      const snapshot = document.createElement('canvas');
+      snapshot.width = pad.width; snapshot.height = pad.height;
+      snapshot.getContext('2d').drawImage(pad,0,0);
+      ctx.setTransform(1,0,0,1,0,0); // reset scale
+      resizeCanvas();
+      ctx.drawImage(snapshot, 0, 0, snapshot.width, snapshot.height, 0, 0, pad.width/(window.devicePixelRatio||1), pad.height/(window.devicePixelRatio||1));
+    }, { passive:true });
+  })();
+  </script>
+</body>
+</html>
+
